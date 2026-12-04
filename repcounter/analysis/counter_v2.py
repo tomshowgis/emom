@@ -39,14 +39,17 @@ SPC = 40  # samples per cycle in the tempo-normalised domain
 
 @dataclass
 class ProfileV2:
-    period_min: float = 0.6      # s, fastest plausible full rep
-    period_max: float = 6.0      # s, slowest plausible full rep
+    period_min: float = 0.7      # s, fastest plausible full rep (1.0 s cut off fast curls and rows on DEV)
+    period_max: float = 8.0      # s, slowest plausible full rep
     # Gate values chosen 2026-12-04 on the DEV split only, from the middle of the stable range
     # (sim_min 0.4-0.5, amp_ratio 0.45-0.55, sim_k 1-2 all gave 43-45 of 45 sets), not the best single point.
     amp_ratio: float = 0.5       # cycle amplitude >= this * median of the neighbouring cycles
     sim_min: float = 0.45        # six-axis waveform similarity to the sim_k-th most similar other cycle
     sim_k: int = 1
     neighbours: int = 6          # cycles used for local references
+    tempo_matched_ref: bool = True   # compare amplitude with neighbours of similar local tempo
+    strong_ratio: float = 0.2    # candidates below this fraction of the typical amplitude are ripples, never references
+    tempo_norm_amp: bool = False # alternative tried on DEV: judge amplitude also as amp*T^2; let lead-in bumps through
     use_pose: bool = False
     pose_max: float = 3.5        # m/s^2, distance of the cycle's mean acceleration to its pose_k-th most similar cycle
     pose_k: int = 2
@@ -55,19 +58,11 @@ class ProfileV2:
 
 
 DEFAULT_V2 = ProfileV2()
-# Physiological tempo bounds of one full repetition per exercise (data, not code).
-PROFILES_V2: dict[str, ProfileV2] = {
-    "biceps-curl":           ProfileV2(period_min=0.8, period_max=8.0),
-    "russian-swing":         ProfileV2(period_min=0.8, period_max=4.0),
-    "sumo-high-pull":        ProfileV2(period_min=0.8, period_max=6.0),
-    "bent-over-row":         ProfileV2(period_min=0.6, period_max=6.0),
-    "goblet-shoulder-press": ProfileV2(period_min=0.8, period_max=6.0),
-    "goblet-squat":          ProfileV2(period_min=1.3, period_max=8.0),
-    "curl-press":            ProfileV2(period_min=2.4, period_max=8.0),
-    "halo":                  ProfileV2(period_min=1.5, period_max=6.0),
-    "cal-pushup":            ProfileV2(period_min=0.7, period_max=6.0),
-    "cal-pullup":            ProfileV2(period_min=1.5, period_max=8.0),
-}
+# Per-exercise overrides. Empty on purpose: on the DEV split one generic tempo range
+# (0.7-8 s) scored 45/47 sets, the hand-set per-exercise ranges 43/47. The ranges had been
+# guessed from October's normal-tempo sets and were too narrow for a fast curl + press.
+# The period tracker separates a full rep from its sub-movements on its own.
+PROFILES_V2: dict[str, ProfileV2] = {}
 
 
 @dataclass
@@ -155,14 +150,25 @@ def local_period_track(y: np.ndarray, fs: float, pmin: float, pmax: float, hop_s
     return np.interp(np.arange(n), centers, track)
 
 
-def _local_ref(values: np.ndarray, pos: np.ndarray, k: int, eligible: np.ndarray) -> np.ndarray:
-    """For each candidate: median of `values` among its k nearest eligible candidates (itself included if eligible)."""
+def _local_ref(values: np.ndarray, pos: np.ndarray, k: int, eligible: np.ndarray,
+               tempo: np.ndarray | None = None, tempo_tol: float = 0.35) -> np.ndarray:
+    """For each candidate: median of `values` among its k nearest eligible candidates.
+
+    With `tempo` given, only neighbours with a similar local period (within exp(+-tempo_tol))
+    are used, as long as at least two exist: slow reps are then compared with slow reps and
+    fast with fast, because the same movement done faster has larger accelerations.
+    """
     el = np.flatnonzero(eligible)
     if len(el) == 0:
         return np.full(len(values), np.median(values))
     ref = np.empty(len(values))
     for i in range(len(values)):
-        near = el[np.argsort(np.abs(pos[el] - pos[i]))[:k]]
+        cand = el
+        if tempo is not None:
+            same = el[np.abs(np.log(tempo[el] / tempo[i])) <= tempo_tol]
+            if len(same[same != i]) >= 2:
+                cand = same
+        near = cand[np.argsort(np.abs(pos[cand] - pos[i]))[:k]]
         ref[i] = np.median(values[near])
     return ref
 
@@ -227,15 +233,28 @@ def _extrema_features(zw, tw, Xw, df, T, prof, sign):
         segs.append(v / nv if nv > 0 else v)
     c = pd.DataFrame(rows)
     amp = c["amp"].values
+    # The same range of motion done twice as fast gives four times the acceleration, while a
+    # signal that comes from tilting the device in gravity does not depend on tempo at all.
+    # So amplitude is judged on both scales (raw, and tempo-normalised amp*T^2) and the more
+    # favourable one counts; otherwise slow reps after fast ones look "too small".
+    amp_n = amp * c["T"].values ** 2
     pos = c["w"].values.astype(float)
-    strong = amp >= 0.3 * np.median(np.sort(amp)[len(amp) // 2:])     # ignore ripples when building references
+
+    def _strong(a):
+        return a >= prof.strong_ratio * np.median(np.sort(a)[len(a) // 2:])
+
+    strong = (_strong(amp) | _strong(amp_n)) if prof.tempo_norm_amp else _strong(amp)   # ignore ripples in references
     # shape: the cycle must look like at least sim_k other strong cycles
     c["sim"] = _kth_best_sim(np.array(segs), strong, prof.sim_k)
     ok_sim = c["sim"].values >= prof.sim_min
     base = strong & ok_sim
     if base.sum() < 3:
         base = strong
-    c["amp_ratio"] = amp / np.maximum(_local_ref(amp, pos, prof.neighbours, base), 1e-9)
+    tempo = c["T"].values if prof.tempo_matched_ref else None
+    c["amp_ratio"] = amp / np.maximum(_local_ref(amp, pos, prof.neighbours, base, tempo), 1e-9)
+    if prof.tempo_norm_amp:
+        c["amp_ratio"] = np.maximum(c["amp_ratio"].values,
+                                    amp_n / np.maximum(_local_ref(amp_n, pos, prof.neighbours, base), 1e-9))
     ok_amp = c["amp_ratio"].values >= prof.amp_ratio
     P = c[["pose_x", "pose_y", "pose_z"]].values
     c["pose_dist"] = _kth_nearest_dist(P, base, prof.pose_k)

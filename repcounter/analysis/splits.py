@@ -18,7 +18,11 @@ DEV_STEPS: dict[str, set[int]] = {
     # curl+press normal + dirty, push-ups normal + slow, pull-ups normal + slow.
     # TEST: swing slow, curl slow, press mixed + dirty, curl+press mixed + dirty,
     # push-ups normal + dirty, pull-ups normal + dirty.
-    "2026-12-04_133706": {1, 2, 3, 5, 7, 8, 9, 10, 15, 16, 19, 20},
+    # Steps 11 and 12 (press and curl+press with a tempo change) were TEST for the single
+    # evaluation of counter v2 on 2026-12-04 (result: baseline 7/10, v2 7/10). Both failed in
+    # v2 and were inspected to find the cause, so they are DEV from then on.
+    # TEST is now 8 sets: steps 4, 6, 13, 14, 17, 18, 21, 22.
+    "2026-12-04_133706": {1, 2, 3, 5, 7, 8, 9, 10, 11, 12, 15, 16, 19, 20},
 }
 
 
