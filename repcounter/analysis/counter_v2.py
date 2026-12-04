@@ -50,6 +50,13 @@ class ProfileV2:
     tempo_matched_ref: bool = True   # compare amplitude with neighbours of similar local tempo
     strong_ratio: float = 0.2    # candidates below this fraction of the typical amplitude are ripples, never references
     tempo_norm_amp: bool = False # alternative tried on DEV: judge amplitude also as amp*T^2; let lead-in bumps through
+    # Posture excursion: largest angle, within the cycle, between the smoothed gravity direction
+    # and the posture of the set. Kneeling down to a push-up or standing up tilts the chest by
+    # 40-70 deg, a push-up rep by 12-22 deg. Judged against the neighbouring cycles, so exercises
+    # that rotate the device in every rep (curl, swing, halo) are not affected.
+    use_excursion: bool = False  # on only for body-worn mounts, see MOUNT_PROFILES
+    exc_mult: float = 1.6        # allowed excursion = exc_mult * median of neighbours + exc_add
+    exc_add: float = 10.0        # degrees
     use_pose: bool = False
     pose_max: float = 3.5        # m/s^2, distance of the cycle's mean acceleration to its pose_k-th most similar cycle
     pose_k: int = 2
@@ -63,6 +70,20 @@ DEFAULT_V2 = ProfileV2()
 # guessed from October's normal-tempo sets and were too narrow for a fast curl + press.
 # The period tracker separates a full rep from its sub-movements on its own.
 PROFILES_V2: dict[str, ProfileV2] = {}
+
+# Per-mount settings. On the body the torso orientation tells the exercise posture from getting
+# into it (user 2026-12-04: "start, kneel down, push-ups, stand up, stop"), so the posture
+# excursion gate is on. On the kettlebell it is off: the reps next to a bell flip overlap the
+# flip and were rejected (DEV: 4 press sets went from correct to -2).
+MOUNT_PROFILES: dict[str, ProfileV2] = {
+    "chest": ProfileV2(use_excursion=True),
+    "wrist": ProfileV2(use_excursion=True),
+    "belt": ProfileV2(use_excursion=True),
+}
+
+
+def profile_for(exercise: str, mount: str | None) -> ProfileV2:
+    return PROFILES_V2.get(exercise) or MOUNT_PROFILES.get(mount or "", DEFAULT_V2)
 
 
 @dataclass
@@ -204,7 +225,7 @@ def _kth_best_sim(S: np.ndarray, eligible: np.ndarray, k: int) -> np.ndarray:
     return out
 
 
-def _extrema_features(zw, tw, Xw, df, T, prof, sign):
+def _extrema_features(zw, tw, Xw, df, T, prof, sign, fs=100.0):
     """Candidates = peaks of sign*zw in the warped domain, with per-cycle features."""
     s = sign * zw
     pk, _ = find_peaks(s, distance=int(0.6 * SPC), prominence=1e-9)
@@ -263,8 +284,31 @@ def _extrema_features(zw, tw, Xw, df, T, prof, sign):
     c["gyro_ratio"] = g / np.maximum(_local_ref(g, pos, prof.neighbours, base), 1e-6)
     ok_gyro = ((c["gyro_ratio"].values >= prof.gyro_ratio[0]) & (c["gyro_ratio"].values <= prof.gyro_ratio[1])
                if prof.use_gyro else np.ones(len(c), bool))
-    c["ok_sim"], c["ok_amp"], c["ok_pose"], c["ok_gyro"] = ok_sim, ok_amp, ok_pose, ok_gyro
-    c["ok"] = ok_sim & ok_amp & ok_pose & ok_gyro
+    # posture excursion, relative to the posture during the provisionally accepted cycles
+    prov = ok_sim & ok_amp & ok_pose & ok_gyro
+    exc = np.zeros(len(c))
+    ok_exc = np.ones(len(c), bool)
+    if prof.use_excursion and prov.sum() >= 3:
+        k = max(3, int(0.5 * fs))
+        ker = np.ones(k) / k
+        g = np.column_stack([np.convolve(acc[:, j], ker, mode="same") for j in range(3)])
+        inside = np.zeros(len(t), bool)
+        spans = []
+        for tc, Tl in zip(c["t"].values, c["T"].values):
+            i0, i1 = np.searchsorted(t, [tc - Tl / 2, tc + Tl / 2])
+            spans.append((max(0, i0), min(len(t), max(i1, i0 + 2))))
+        for (i0, i1), ok_i in zip(spans, prov):
+            if ok_i:
+                inside[i0:i1] = True
+        u = np.median(g[inside], axis=0)
+        u = u / (np.linalg.norm(u) + 1e-9)
+        ang = np.degrees(np.arccos(np.clip((g @ u) / (np.linalg.norm(g, axis=1) + 1e-9), -1.0, 1.0)))
+        exc = np.array([ang[i0:i1].max() for i0, i1 in spans])
+        ref = _local_ref(exc, pos, prof.neighbours, prov)
+        ok_exc = exc <= prof.exc_mult * ref + prof.exc_add
+    c["exc"] = exc
+    c["ok_sim"], c["ok_amp"], c["ok_pose"], c["ok_gyro"], c["ok_exc"] = ok_sim, ok_amp, ok_pose, ok_gyro, ok_exc
+    c["ok"] = prov & ok_exc
     c["kind"] = "peak" if sign > 0 else "trough"
     return c
 
@@ -282,8 +326,8 @@ def _one_pass(df, fs, prof, y, T):
     X = _bandpass(df[["ax", "ay", "az", "gx", "gy", "gz"]].values.astype(float), fs, 1 / prof.period_max, 1 / prof.period_min)
     X[:, 3:] *= X[:, :3].std() / (X[:, 3:].std() + 1e-9)       # gyro on the accelerometer's scale
     Xw = np.column_stack([np.interp(tw, t, X[:, j]) for j in range(X.shape[1])])
-    peaks = _extrema_features(zw, tw, Xw, df, T, prof, +1)
-    troughs = _extrema_features(zw, tw, Xw, df, T, prof, -1)
+    peaks = _extrema_features(zw, tw, Xw, df, T, prof, +1, fs)
+    troughs = _extrema_features(zw, tw, Xw, df, T, prof, -1, fs)
     if not len(peaks) and not len(troughs):
         return 0, pd.DataFrame()
     cycles = pd.concat([peaks, troughs], ignore_index=True).sort_values("w").reset_index(drop=True)
