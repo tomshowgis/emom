@@ -44,6 +44,11 @@ class BleStreamer:
     def disconnect(self):
         self._stop = True
 
+    @property
+    def wants_connection(self) -> bool:
+        """False after the user asked to disconnect; True again after connect()."""
+        return not self._stop
+
     def start_stream(self):
         self.streaming_requested = True
         self._send(b"S")
@@ -147,6 +152,48 @@ class BleStreamer:
         finally:
             self._client = None
             self.streaming_requested = False
+
+
+class FakeStreamer(BleStreamer):
+    """Synthetic sensor for UI tests (REPCOUNTER_FAKE=1): no Bluetooth, 100 Hz sine 'reps' at 0.5 Hz."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._gen = None
+
+    def connect(self):
+        self._stop = False
+        self.rssi, self.mtu = -50, 247
+        self.status = Status(0, 4000, False, False, 100, 0, 0, 15.0)
+        self.state = "connected"
+        if self._gen is None:
+            self._gen = threading.Thread(target=self._generate, daemon=True)
+            self._gen.start()
+
+    def disconnect(self):
+        self._stop = True
+        self.streaming_requested = False
+        self.state = "idle"
+
+    def _send(self, data: bytes):
+        pass
+
+    def _generate(self):
+        import math
+        next_ms = int(time.monotonic() * 1000)
+        while True:
+            now_ms = int(time.monotonic() * 1000)
+            if self.state == "connected" and self.streaming_requested:
+                with self._lock:
+                    while next_ms <= now_ms:
+                        ph = 2 * math.pi * 0.5 * next_ms / 1000.0
+                        self.samples.append(Sample(next_ms, -9.81 + 4 * math.sin(ph), 0.3 * math.cos(ph), 6 * math.cos(ph),
+                                                   0.1 * math.sin(ph), 3 * math.cos(ph), 0.05))
+                        next_ms += 10
+                self.frames += 1
+            else:
+                next_ms = now_ms
+            time.sleep(0.02)
 
 
 def wait_for(cond, timeout: float, step: float = 0.1) -> bool:

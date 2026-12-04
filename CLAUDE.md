@@ -28,3 +28,4 @@ Odpowiadaj po polsku. Kod, nazwy plików i identyfikatory po angielsku. Komunika
   - Surowych nagrań w `repcounter/data/` nigdy nie nadpisuj.
 - Po każdym etapie zatrzymaj się i poczekaj na wynik testu użytkownika. Użytkownik nie widzi tego, co Ty: przy teście podawaj kroki i oczekiwany efekt.
 - Struktura: `firmware/` (CircuitPython), `tools/` (rejestrator, wizualizacja), `data/` (CSV + metadane), `analysis/` (algorytmy, ML, raporty), `hardware/` (obudowa), `docs/`.
+- Rejestrator (`tools/recorder_app.py`) ma zakładkę „Trening”, która prowadzi przez plan serii z `tools/plans/*.json`; opis w `docs/stage1-recorder.md`. Do testów interfejsu bez płytki: `REPCOUNTER_FAKE=1` (sztuczny czujnik, zapis do `data/fake/`).

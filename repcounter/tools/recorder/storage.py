@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import csv
 import json
+import os
 from dataclasses import asdict
 from datetime import datetime
 from pathlib import Path
@@ -11,7 +12,13 @@ import pandas as pd
 
 from .protocol import Sample
 
-DATA = Path(__file__).resolve().parents[2] / "data" / "raw"
+_ROOT = Path(__file__).resolve().parents[2] / "data"
+if os.environ.get("REPCOUNTER_DATA"):
+    DATA = Path(os.environ["REPCOUNTER_DATA"])
+elif os.environ.get("REPCOUNTER_FAKE"):
+    DATA = _ROOT / "fake" / "raw"      # synthetic test sessions never mix with real recordings
+else:
+    DATA = _ROOT / "raw"
 COLUMNS = ["t_ms", "ax", "ay", "az", "gx", "gy", "gz"]
 
 

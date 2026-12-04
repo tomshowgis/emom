@@ -9,3 +9,4 @@ __pycache__/
 wideo/
 *.mov
 *.mp4
+repcounter/analysis/reports/debug/

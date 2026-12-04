@@ -1,0 +1,39 @@
+{
+  "id": "test-mini",
+  "name": "Plan testowy (tylko do testów interfejsu)",
+  "rest_s": 4,
+  "blocks": [
+    {
+      "name": "Blok A · kettlebell",
+      "setup": "Czujnik na kettlebellu.",
+      "mount": "kettlebell",
+      "weight_kg": 8,
+      "sets": [
+        {
+          "exercise": "russian-swing",
+          "reps": 3,
+          "tempo": "normalne"
+        }
+      ]
+    },
+    {
+      "name": "Blok B · klatka",
+      "setup": "Czujnik na klatce.",
+      "mount": "chest",
+      "sets": [
+        {
+          "exercise": "cal-pushup",
+          "reps": 4,
+          "tempo": "normalne",
+          "dirty": true,
+          "cue": "Test brudnej serii."
+        },
+        {
+          "exercise": "cal-pullup",
+          "reps": 2,
+          "tempo": "wolne"
+        }
+      ]
+    }
+  ]
+}

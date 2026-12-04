@@ -27,3 +27,14 @@ Zakładka „Przeglądanie”: zaznacz jedną lub kilka sesji → osobne wykresy
 - Pierwsze nagrania prawdziwych serii (swing 8 kg, płytka na przodzie kettlebella w połowie wysokości, USB do góry, pod spodem taśma izolująca od żeliwa), sprawdzenie zasięgu i gubienia ramek w ruchu.
 - Kalibracja offsetu akcelerometru (moduł w spoczynku ~10,1 zamiast 9,81).
 - Zaznaczanie początku/końca serii wewnątrz nagrania, jeśli start/stop ręczny okaże się za mało dokładny.
+
+## Zakładka „Trening" (od 2026-12-04): nagrywanie jako trening
+Rejestrator prowadzi przez plan serii, żeby zbieranie danych było zwykłym treningiem.
+- **Jeden klawisz na wszystko:** Spacja (albo duży przycisk) = START → STOP → ZAPISZ I DALEJ. Strzałki ↑↓ lub przyciski −/+ zmieniają liczbę powtórzeń, Enter też zapisuje.
+- Ćwiczenie, mocowanie, orientacja, ciężar, tempo i znacznik „brudna” pochodzą z planu. Wpisujesz tylko liczbę powtórzeń, jeśli była inna niż zaplanowana (pole jest wstępnie wypełnione celem).
+- Kolory panelu widoczne z daleka: szary = gotowe, czerwony = nagrywa, żółty = podaj liczbę, zielony = koniec przerwy. Sygnały dźwiękowe: wysoki = start nagrania, niski = stop, podwójny = koniec przerwy, trzy rosnące = koniec treningu. Ekran nie wygasa w trakcie.
+- Żółty pasek „ZMIANA” pojawia się, gdy trzeba przełożyć czujnik (inny kettlebell, klatka).
+- Czujnik łączy się sam po otwarciu strony i po zerwaniu połączenia. Rozłączenie w trakcie serii lub luki w danych dają ostrzeżenie z prośbą o powtórkę.
+- Postęp zapisuje się w metadanych nagrań (`plan_id`, `plan_run`, `plan_step`, `target_reps`, `weight_kg`), więc po restarcie aplikacji trening wznawia się od pierwszej niezrobionej serii. „◀ poprzednia” / „pomiń ▶” przesuwają ręcznie, „Zacznij plan od nowa” otwiera nowy przebieg.
+- **Plany to dane:** pliki JSON w `tools/plans/`. Używany jest alfabetycznie ostatni; inny wybiera zmienna `REPCOUNTER_PLAN=<nazwa pliku bez .json>`. Pliki zaczynające się od `_` to plany testowe.
+- **Tryb testowy bez płytki:** `REPCOUNTER_FAKE=1` podstawia sztuczny czujnik i zapisuje do `data/fake/` (nigdy do `data/raw/`). `REPCOUNTER_PORT` zmienia port. W `.claude/launch.json` są konfiguracje `recorder-fake` i `recorder-fake-mini`.

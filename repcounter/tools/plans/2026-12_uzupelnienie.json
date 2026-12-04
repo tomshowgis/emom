@@ -1,0 +1,55 @@
+{
+  "id": "2026-12-uzupelnienie",
+  "name": "Trening danych: 12 kg, serie brudne i mieszane, pompki i podciągnięcia",
+  "rest_s": 75,
+  "blocks": [
+    {
+      "name": "Blok 1 · kettlebell 12 kg",
+      "setup": "Czujnik gumkami na przodzie kettlebella 12 kg, w połowie wysokości, USB do góry.",
+      "mount": "kettlebell",
+      "weight_kg": 12,
+      "orientation": "usb-up",
+      "sets": [
+        {"exercise": "russian-swing", "reps": 12, "tempo": "normalne"},
+        {"exercise": "goblet-squat", "reps": 10, "tempo": "normalne"},
+        {"exercise": "biceps-curl", "reps": 8, "tempo": "normalne"},
+        {"exercise": "russian-swing", "reps": 10, "tempo": "wolne", "cue": "Wolno, z wyraźną pauzą na dole. Licz uważnie."},
+        {"exercise": "goblet-squat", "reps": 8, "tempo": "normalne", "dirty": true, "cue": "Po 4. powtórzeniu odstaw kettla na podłogę na 3 s, popraw chwyt, dokończ."},
+        {"exercise": "biceps-curl", "reps": 8, "tempo": "wolne", "cue": "Wolno: 2 s w górę, 3 s w dół."}
+      ]
+    },
+    {
+      "name": "Blok 2 · kettlebell 8 kg",
+      "setup": "Przełóż czujnik na kettlebell 8 kg: przód kuli, w połowie wysokości.",
+      "mount": "kettlebell",
+      "weight_kg": 8,
+      "sets": [
+        {"exercise": "goblet-shoulder-press", "reps": 10, "tempo": "mieszane", "orientation": "usb-down", "cue": "5 szybko, potem 5 wolno."},
+        {"exercise": "curl-press", "reps": 8, "tempo": "mieszane", "orientation": "usb-up", "cue": "4 szybko, potem 4 wolno."},
+        {"exercise": "goblet-shoulder-press", "reps": 10, "tempo": "normalne", "orientation": "usb-down", "dirty": true, "cue": "Po 5. opuść kettla do pasa na 3 s, popraw chwyt, dokończ."},
+        {"exercise": "curl-press", "reps": 8, "tempo": "normalne", "orientation": "usb-up", "dirty": true, "cue": "Po 4. odstaw kettla na podłogę na 3 s, dokończ."},
+        {"exercise": "goblet-shoulder-press", "reps": 10, "tempo": "mieszane", "orientation": "usb-down", "cue": "5 wolno, potem 5 szybko."},
+        {"exercise": "curl-press", "reps": 8, "tempo": "mieszane", "orientation": "usb-up", "cue": "4 wolno, potem 4 szybko."},
+        {"exercise": "goblet-shoulder-press", "reps": 8, "tempo": "normalne", "orientation": "usb-down", "dirty": true, "cue": "Po 3. i po 6. zatrzymaj kettla na górze na 3 s."},
+        {"exercise": "curl-press", "reps": 8, "tempo": "normalne", "orientation": "usb-up", "dirty": true, "cue": "Po 4. przerwa 3 s z kettlem przy klatce, popraw chwyt, dokończ."}
+      ]
+    },
+    {
+      "name": "Blok 3 · czujnik na klatce",
+      "setup": "Przełóż czujnik na klatkę: przypnij do koszulki na mostku, płytka płasko do ciała, USB do góry (w stronę brody).",
+      "mount": "chest",
+      "orientation": "usb-up",
+      "rest_s": 90,
+      "sets": [
+        {"exercise": "cal-pushup", "reps": 10, "tempo": "normalne"},
+        {"exercise": "cal-pullup", "reps": 5, "tempo": "normalne", "cue": "Start, dojście do drążka i powrót też się nagrywają, tak ma być."},
+        {"exercise": "cal-pushup", "reps": 10, "tempo": "normalne"},
+        {"exercise": "cal-pullup", "reps": 5, "tempo": "normalne"},
+        {"exercise": "cal-pushup", "reps": 8, "tempo": "wolne", "cue": "Wolno: 3 s w dół, 1 s w górę."},
+        {"exercise": "cal-pullup", "reps": 4, "tempo": "wolne", "cue": "Wolno, pełny zwis między powtórzeniami."},
+        {"exercise": "cal-pushup", "reps": 10, "tempo": "normalne", "dirty": true, "cue": "Po 5. zostań w podporze 3 s i przestaw dłonie, dokończ."},
+        {"exercise": "cal-pullup", "reps": 5, "tempo": "normalne", "dirty": true, "cue": "Po 3. zwis 3 s, popraw chwyt, dokończ."}
+      ]
+    }
+  ]
+}

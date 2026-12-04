@@ -15,7 +15,7 @@ import numpy as np
 from .baseline import DEFAULT, PROFILES, count_reps
 from .dataset import load_sessions
 
-OUT = Path("/private/tmp/claude-501/-Users-tszoldrowski-repo-emom/ab056e59-04c8-4417-a119-9812a1b7586f/scratchpad")
+OUT = Path(__file__).resolve().parent / "reports" / "debug"   # git-ignored
 
 
 def render(stem: str, out: Path | None = None) -> Path:
@@ -34,6 +34,7 @@ def render(stem: str, out: Path | None = None) -> Path:
     for a in ax: a.grid(alpha=0.3)
     fig.suptitle(f"{s.path.stem} · prawda {s.true_reps} · policzone {r.count} · oś {r.axis} · T={r.period_s:.2f} s · tempo {s.meta.get('tempo')}")
     fig.tight_layout()
+    OUT.mkdir(parents=True, exist_ok=True)
     out = out or OUT / f"dbg_{s.path.stem}.png"
     fig.savefig(out, dpi=100); plt.close(fig)
     return out

@@ -6,18 +6,22 @@ Then open http://127.0.0.1:8050 in Chrome.
 from __future__ import annotations
 
 import itertools
+import os
 import time
 
 import plotly.graph_objects as go
 from dash import Dash, Input, Output, State, ctx, dcc, html, no_update
 from plotly.subplots import make_subplots
 
-from .ble_stream import BleStreamer
+from .ble_stream import BleStreamer, FakeStreamer
 from .exercises import MOUNTS, load_exercises
 from .protocol import lipo_percent
 from .storage import list_sessions, load_session, samples_to_df, save_session
+from .workout import register as register_workout
+from .workout import workout_tab
 
-STREAM = BleStreamer(buffer_seconds=900)
+FAKE = bool(os.environ.get("REPCOUNTER_FAKE"))   # synthetic sensor for UI tests, see FakeStreamer
+STREAM = (FakeStreamer if FAKE else BleStreamer)(buffer_seconds=900)
 REC = {"active": False, "t0": 0.0, "pending": None}  # pending = samples waiting for the save form
 
 EXERCISES = load_exercises()
@@ -105,7 +109,7 @@ def figure_3d(frames: list[tuple[str, object]]) -> go.Figure:
 
 
 app.layout = html.Div(style={"fontFamily": "system-ui, sans-serif", "padding": "0 16px 16px", "background": "#fff", "color": "#111", "minHeight": "100vh"}, children=[
-    html.H2("EMOM · rejestrator powtórzeń"),
+    html.H2("EMOM · rejestrator powtórzeń" + (" · TRYB TESTOWY (sztuczny czujnik)" if FAKE else "")),
     html.Div(style={"display": "flex", "gap": "12px", "alignItems": "center", "flexWrap": "wrap"}, children=[
         html.Button("Połącz", id="btn-connect"),
         html.Button("Rozłącz", id="btn-disconnect"),
@@ -113,7 +117,8 @@ app.layout = html.Div(style={"fontFamily": "system-ui, sans-serif", "padding": "
         html.Span(id="batt-status"),
         html.Span(id="link-status", style={"color": "#666"}),
     ]),
-    dcc.Tabs(id="tabs", value="rec", children=[
+    dcc.Tabs(id="tabs", value="work", children=[
+        workout_tab(),
         dcc.Tab(label="Nagrywanie", value="rec", children=[
             html.Div(style={"display": "flex", "gap": "12px", "alignItems": "end", "flexWrap": "wrap", "margin": "12px 0"}, children=[
                 html.Div([html.Label("Ćwiczenie"), dcc.Dropdown(id="exercise", options=exercise_options(),
@@ -172,8 +177,8 @@ def connection_buttons(_c, _d):
 
 
 @app.callback(Output("conn-status", "children"), Output("batt-status", "children"), Output("link-status", "children"),
-              Output("rec-status", "children"), Output("live-graph", "figure"), Input("tick", "n_intervals"))
-def refresh(_n):
+              Output("rec-status", "children"), Output("live-graph", "figure"), Input("tick", "n_intervals"), State("tabs", "value"))
+def refresh(_n, tab):
     st = STREAM.state
     labels = {"idle": "rozłączono", "scanning": "szukam EMOM-REP…", "connecting": "łączę…", "connected": "połączono", "error": f"błąd: {STREAM.error}"}
     conn = labels.get(st, st)
@@ -194,6 +199,8 @@ def refresh(_n):
         gn, gms = STREAM.gap_stats()
         warn = f" · ⚠ LUKI {gms/1000:.1f} s ({gn})" if gms > 300 else ""
         rec = f"● NAGRYWAM {time.time() - REC['t0']:.0f} s, próbek {len(STREAM.samples)}{warn}"
+    if tab != "rec":      # the live plot is only visible on the manual recording tab
+        return conn, batt, link, rec, no_update
     # live window: last 10 s
     last = list(itertools.islice(reversed(STREAM.samples), 1000))[::-1]
     df = samples_to_df(last)
@@ -278,8 +285,12 @@ def browse(paths):
     return axis_figure(frames, height=1200), figure_3d(frames), "\n".join(lines)
 
 
+register_workout(app, STREAM, EXERCISES, REC)
+
+
 def main():
     import logging
     logging.getLogger("werkzeug").setLevel(logging.WARNING)  # hide per-request lines from the terminal
-    print("Rejestrator: http://127.0.0.1:8050  (Ctrl-C konczy)")
-    app.run(debug=False, host="127.0.0.1", port=8050)
+    port = int(os.environ.get("REPCOUNTER_PORT", "8050"))
+    print(f"Rejestrator: http://127.0.0.1:{port}  (Ctrl-C konczy)" + ("  [TRYB TESTOWY]" if FAKE else ""))
+    app.run(debug=False, host="127.0.0.1", port=port)
