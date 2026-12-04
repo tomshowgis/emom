@@ -286,8 +286,11 @@ def register(app, stream, exercises: list[tuple[str, str]], rec: dict) -> None:
                     msg = ""
                     if gaps[1] > 300:
                         msg = f"⚠ Luki w danych {gaps[1] / 1000:.1f} s. Najlepiej odrzuć i powtórz serię."
-                    elif len(pending) < 150:
-                        msg = "⚠ Bardzo krótkie nagranie. Jeśli to pomyłka, odrzuć i powtórz."
+                    else:
+                        dur = (pending[-1].t_ms - pending[0].t_ms) / 1000 if len(pending) > 1 else 0
+                        if dur < max(1.5, 0.6 * st["reps"]):   # under 0.6 s per planned rep cannot be a full set
+                            msg = (f"⚠ Nagranie trwa tylko {dur:.0f} s, za krótko na {st['reps']} powtórzeń. "
+                                   "Jeśli to pomyłka, odrzuć i powtórz serię.")
                     WORK.update(phase="review", pending=pending, gaps=gaps, stopped_at=time.time(), last_main=time.time(), msg=msg)
                     return st["reps"], ""
                 if phase == "review":

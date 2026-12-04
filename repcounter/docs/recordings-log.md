@@ -56,3 +56,13 @@ Nagrania leżą lokalnie w `repcounter/data/raw/` (poza gitem). Tu tylko wnioski
 
 ## Goblet Bent Row (kettlebell, USB do góry) — 4 serie (10, 20, 15 mieszana, 10 brudna „poprawianie chwytu”), 2026-10-11 20:09–20:12
 - Zero luk, RSSI −79 dBm. Jeden szczyt acc X na powtórzenie, naiwnie +1…+2 (podniesienie/odstawienie). Żyroskop cichy (std ≈ 0,3 rad/s), ruch niemal czysto liniowy jak w przysiadzie, ale bez podwójnego szczytu.
+
+## Trening danych 2026-12-04 (plan `2026-12-uzupelnienie`, zakładka „Trening") — 22 serie, 13:53–14:27
+- Zero luk czasu we wszystkich seriach, RSSI −59 dBm, bateria 4,21 → 4,18 V przez 35 min. Wszystkie liczby powtórzeń równe celowi z planu.
+- **135835 goblet squat (brudna) jest nieważna:** nagranie trwa 3,8 s (przypadkowy stop), oznaczona `invalid` + `count_uncertain`. 140323 curl + press: wg uwagi użytkownika całość w jednym tempie, `tempo` poprawione na „normalne" (plan: mieszane).
+- **Test poza próbą** (algorytm bazowy z 2026-10-12 bez żadnych zmian): 15/21 ważnych serii w tolerancji, 21 błędnych powtórzeń na 175. Dla porównania na seriach z października, na których był strojony: 31/34.
+  - 12 kg przenosi się dobrze: swing 12/12 i 10/10 (wolny), curl 8/8 i 8/8 (wolny), przysiad 11/10.
+  - Pompki i podciągnięcia na profilu domyślnym (bez strojenia): pompki normalne 9/10 i 10/10, podciągnięcia normalne 6/5 i 6/5, brudne podciągnięcia 5/5.
+  - Błędy: wyciskanie ze zmianą tempa (7/10) i brudne z pauzami na górze (10/8), curl + press ze zmianą tempa (6/8), wolne pompki (10/8), wolne podciągnięcia (8/4), brudne pompki (12/10).
+- **Pompki (klatka):** bardzo czysty sygnał, ±6 m/s² na składowej głównej, jeden cykl na powtórzenie; dojście i wstanie dają małe garby odrzucane progiem.
+- **Podciągnięcia (klatka):** sygnał słaby (±2 m/s²). W wolnej serii okres powtórzenia ~5,5 s przekracza granicę 4 s profilu domyślnego, algorytm łapie połowę okresu (pauza w zwisie daje drugi garb) i liczy 8 zamiast 4. Potrzebny własny profil z dłuższym okresem; każdą zmianę profilu sprawdzać na następnych nagraniach, nie na tych.
