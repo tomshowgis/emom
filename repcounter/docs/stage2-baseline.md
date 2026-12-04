@@ -66,12 +66,19 @@ Sprawdzone na dev i odrzucone: bramka średniej pozycji czujnika (psuje halo, ni
 |---|---|---|---|---|
 | bazowy (2026-10-12, bez zmian) | 40/47 | 38 z 439 (8,7 %) | 6/8 | 5 z 64 (7,8 %) |
 | v2.1 | 45/47 | 15 z 439 (3,4 %) | 7/8 | 6 z 64 (9,4 %) |
+| v2.2 (+ odchylenie pozycji dla czujnika na ciele) | 45/47 | 14 z 439 (3,2 %) | 7/8 | 4 z 64 (6,2 %) |
 
 Pierwsze, jednorazowe uruchomienie testu (10 serii, wersja v2 z granicami per ćwiczenie): bazowy 7/10, v2 7/10; v2 pomylił się mocno na dwóch seriach ze zmianą tempa. Po ich obejrzeniu i poprawkach test ma 8 serii.
 
 **Wniosek uczciwy:** na danych do strojenia v2 jest wyraźnie lepszy, na ośmiu seriach odłożonych wynik jest praktycznie taki sam jak bazowego. Osiem serii to za mało, by rozstrzygnąć; rozstrzygnie następny trening, który w całości będzie testem.
 
-## Znane słabości v2.1
+## v2.2: odchylenie pozycji tułowia (czujnik na ciele)
+Użytkownik: „przy pompkach wciskam start, dopiero klękam do pompki, robię pompki, wstaję i wciskam stop". W danych klękanie i wstawanie to cykle, w których wygładzony kierunek grawitacji odchyla się od pozycji serii o 40–70°, a w prawdziwych pompkach o 12–22°. Cecha `exc` = największe takie odchylenie w obrębie cyklu; cykl odpada, gdy `exc > 1,6 × mediana sąsiadów + 10°`.
+- Włączona tylko dla mocowań na ciele (`MOUNT_PROFILES`: chest, wrist, belt). Na kettlebellu wyłączona: powtórzenia sąsiadujące z odwróceniem kettlebella nachodzą na ten obrót i były odrzucane (na dev cztery serie wyciskania spadły do −2).
+- Na dev pompki 1 → 0 błędnych powtórzeń, podciągnięcia bez zmian. Na teście pompki w normalnym tempie 11 → 10 przy 10; brudne pompki nadal 12 przy 10.
+- Zastrzeżenie: to trzecie uruchomienie tych samych ośmiu serii testowych, więc wynik testu jest coraz mniej niezależny.
+
+## Znane słabości v2.2
 - Brudne pompki (test: 12 przy 10) i wejście/wyjście z podporu, gdy wygląda jak powtórzenie.
 - Podciągnięcia: sygnał na klatce słaby (±2 m/s²), błędy ±1 przy 4–5 powtórzeniach, wolna seria 2 przy 4.
 - Ostatnie powtórzenie przed obrotem kettlebella bywa gubione, bo śledzenie tempa głupieje na samym brzegu serii (wyciskanie ze zmianą tempa: 8 przy 10).

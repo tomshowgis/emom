@@ -65,7 +65,7 @@ Po każdym etapie zatrzymaj się i poczekaj na mój wynik testu.
 - Utwórz `CLAUDE.md` w katalogu głównym repo. Ma opisywać całe repozytorium: istniejący timer i licznik, z powyższymi ustaleniami. Aktualizuj go, gdy coś zmienimy.
 
 ## Stan etapów (2026-12-04)
-Etap 0 i 1 zamknięte. Etap 2 w toku: 55 czystych serii z 10 ćwiczeń (w tym 12 kg, pompki i podciągnięcia na klatce). Licznik v2 (tempo lokalne + podobieństwo kształtu cyklu): 45/47 na części do strojenia, 7/8 na części odłożonej; bazowy 40/47 i 6/8. Opis, dyscyplina dev/test i znane słabości w `docs/stage2-baseline.md`. Następny krok: wersja licząca na żywo, potem etap 3.
+Etap 0 i 1 zamknięte. Etap 2 w toku: 55 czystych serii z 10 ćwiczeń (w tym 12 kg, pompki i podciągnięcia na klatce). Licznik v2.2 (tempo lokalne, podobieństwo kształtu cyklu, odchylenie pozycji tułowia dla czujnika na ciele): 45/47 na części do strojenia, 7/8 na części odłożonej; bazowy 40/47 i 6/8. Opis, dyscyplina dev/test i znane słabości w `docs/stage2-baseline.md`. Następny krok: wersja licząca na żywo, potem etap 3.
 
 ## Pierwszy krok
 Przeczytaj pliki w repozytorium, sprawdź system na moim komputerze, zadaj mi pytania, bez których nie ruszysz, i przedstaw plan etapu 0. Kodu jeszcze nie pisz.
