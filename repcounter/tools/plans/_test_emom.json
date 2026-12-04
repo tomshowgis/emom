@@ -1,0 +1,41 @@
+{
+  "id": "test-emom",
+  "name": "Plan testowy EMOM (tylko do testów interfejsu)",
+  "mode": "emom",
+  "slot_s": 8,
+  "prep_s": 4,
+  "blocks": [
+    {
+      "name": "Blok A · kettlebell 8 kg",
+      "setup": "Czujnik na kettlebellu 8 kg.",
+      "mount": "kettlebell",
+      "weight_kg": 8,
+      "sets": [
+        {
+          "exercise": "russian-swing",
+          "reps": 10
+        },
+        {
+          "exercise": "rest"
+        },
+        {
+          "exercise": "biceps-curl",
+          "reps": 8,
+          "cue": "Test opisu."
+        }
+      ]
+    },
+    {
+      "name": "Blok B · kettlebell 12 kg",
+      "setup": "Przełóż czujnik na kettlebell 12 kg.",
+      "mount": "kettlebell",
+      "weight_kg": 12,
+      "sets": [
+        {
+          "exercise": "goblet-squat",
+          "reps": 6
+        }
+      ]
+    }
+  ]
+}

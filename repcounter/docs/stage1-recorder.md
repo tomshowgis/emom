@@ -38,3 +38,13 @@ Rejestrator prowadzi przez plan serii, żeby zbieranie danych było zwykłym tre
 - Postęp zapisuje się w metadanych nagrań (`plan_id`, `plan_run`, `plan_step`, `target_reps`, `weight_kg`), więc po restarcie aplikacji trening wznawia się od pierwszej niezrobionej serii. „◀ poprzednia” / „pomiń ▶” przesuwają ręcznie, „Zacznij plan od nowa” otwiera nowy przebieg.
 - **Plany to dane:** pliki JSON w `tools/plans/`. Używany jest alfabetycznie ostatni; inny wybiera zmienna `REPCOUNTER_PLAN=<nazwa pliku bez .json>`. Pliki zaczynające się od `_` to plany testowe.
 - **Tryb testowy bez płytki:** `REPCOUNTER_FAKE=1` podstawia sztuczny czujnik i zapisuje do `data/fake/` (nigdy do `data/raw/`). `REPCOUNTER_PORT` zmienia port. W `.claude/launch.json` są konfiguracje `recorder-fake` i `recorder-fake-mini`.
+
+### Rytm minutowy jak w EMOM (od 2026-12-04)
+Plan z `"mode": "emom"` (opcjonalnie `"slot_s": 60`, `"prep_s": 10`) zamienia każdy krok w jedną minutę:
+- Spacja raz: odliczanie przygotowania, potem minuty startują same. Duży zegar odlicza do końca minuty.
+- Cała minuta (praca i odpoczynek) nagrywa się w jednym pliku i zapisuje sama z liczbą powtórzeń z planu. Strzałki ↑↓ lub −/+ zmieniają liczbę w trakcie minuty, jeśli zrobiłeś inaczej. W metadanych: `plan_mode: "emom"`, `includes_rest: true`.
+- Sygnały: długi przy starcie minuty, podwójny na 10 s przed końcem, trzy krótkie na 3-2-1.
+- Spacja w trakcie = pauza. Przerwana minuta nie jest zapisywana i po wznowieniu zaczyna się od początku z odliczaniem.
+- Żółty pasek „PO TEJ MINUCIE” zapowiada przełożenie czujnika na inny kettlebell lub na klatkę.
+- Krok `{"exercise": "rest"}` to minuta odpoczynku; krok bez `reps` to ćwiczenie na czas. Oba nagrywają się z liczbą 0 i nie wchodzą do oceny licznika.
+- Rozłączenie czujnika w trakcie minuty zatrzymuje trening na pauzie z komunikatem.

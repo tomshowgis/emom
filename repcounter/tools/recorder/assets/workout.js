@@ -68,6 +68,18 @@
     const was = lastClass; lastClass = c;
     if (!was) return;
     const a = phaseOf(was), b = phaseOf(c);
+    if (/mode-emom/.test(c)) {                       // minute rhythm: beeps follow the clock
+      const had = new Set(was.split(/\s+/));
+      c.split(/\s+/).forEach(function (tok) {
+        if (had.has(tok)) return;
+        if (/^step-\d+$/.test(tok)) beep(880, 0.35);               // a new minute starts
+        else if (tok === "ten") { beep(660, 0.1); beep(660, 0.1, 0.18); }   // 10 s left
+        else if (/^c[123]$/.test(tok)) beep(520, 0.1);              // 3, 2, 1
+      });
+      if (a !== b && b === "finished") { beep(660, 0.15); beep(880, 0.15, 0.2); beep(1100, 0.3, 0.4); }
+      if (a !== b && b === "paused") beep(330, 0.25);
+      return;
+    }
     if (a !== b) {
       if (b === "recording") beep(880, 0.2);
       else if (b === "review") {
