@@ -273,7 +273,7 @@
 /* =====================================================================
    DANE: filmy źródłowe, biblioteka ćwiczeń, predefiniowane sety
    ===================================================================== */
-const APP_VER="2026-10-27 a";
+const APP_VER="2026-12-06 a";
 const VIDEOS = {
   "BWao1Cu1RSg":{t:"Biceps and Abs on Fire",ch:"Vadim Kettlebell"},
   "hKEb4fulI0I":{t:"30-Minute EMOM Kettlebell Workout",ch:"Vadim Kettlebell"},
@@ -682,26 +682,42 @@ function editSetItem(id,idx,val){ const s=getSet(id); if(!s) return;
    KREATOR
    ===================================================================== */
 let C=null;
+/* propozycja nazwy setu: dwie najczęstsze partie ciała + długość, unikalna wśród Moich setów */
+const TAG_NAME={biceps:"Biceps",triceps:"Triceps",barki:"Barki",klatka:"Klatka",plecy:"Plecy",brzuch:"Brzuch","nogi":"Nogi","pośladki":"Pośladki",cardio:"Cardio"};
+function suggestName(items,rounds,exceptId){
+  const cnt={}; let n=0;
+  (items||[]).forEach(it=>{ const ex=EXMAP[it.id]; if(!ex||ex.rest) return; n++; ex.tags.forEach((t,k)=>{ cnt[t]=(cnt[t]||0)+(k===0?1.5:1); }); });
+  if(!n) return "";
+  const top=Object.entries(cnt).sort((a,b)=>b[1]-a[1]).map(([t])=>t);
+  const many=top.length>=4&&top.slice(0,4).every(t=>cnt[t]>=n*0.4);
+  const head=many?"Całe ciało":top.slice(0,2).map((t,i)=>i?t:(TAG_NAME[t]||t)).join(" + ");
+  let base=`${head} · ${(items||[]).length*rounds} min`, name=base, k=2;
+  while(DB.custom.some(c=>c.id!==exceptId&&c.name===name)) name=`${base} (${k++})`;
+  return name;
+}
 function initCreator(editId,opts){
   opts=opts||{}; const s=editId?getSet(editId):null;
   C=s?{editId,name:s.name,rounds:s.rounds,kg:s.kg??DB.kg,items:s.items.map(it=>Object.assign({},it)),filter:"all"}
      :{editId:null,name:"",rounds:opts.extra?1:4,kg:opts.extra?plan.kg:DB.kg,items:[],filter:"all"};
-  C.extra=!!opts.extra;
+  C.extra=!!opts.extra; C.autoName=!s;
 }
 function renderCreator(){
   $("c-title").textContent=C.extra?"Dogrywka – dodaj ćwiczenia":(C.editId?"Edytuj set":"Własny trening");
   $("creator").innerHTML=(C.extra?`<div class="sub" style="margin-bottom:10px">Wybrane ćwiczenia dołączą do bieżącego treningu jako dogrywka – zapiszą się razem z nim w dzienniku.</div>`
-      :`<input class="big-input" id="c-name" placeholder="Nazwa setu (opcjonalnie)" maxlength="40" value="${esc(C.name)}" autocomplete="off">`)+
+      :`<input class="big-input" id="c-name" placeholder="Nazwa setu – zaproponuję po wybraniu ćwiczeń" maxlength="40" value="${esc(C.name)}" autocomplete="off"><div class="ds" id="c-name-hint" style="margin:4px 2px 0"></div>`)+
     `<div class="card" style="margin-top:10px"><div class="row"><div class="grow"><div class="nm">Rundy</div><div class="sub" id="c-meta"></div></div>${stepper("c-rounds",C.rounds,{step:1,min:1,max:12})}</div>`+
     (C.extra?"":`<div class="row" style="margin-top:12px"><div class="grow"><div class="nm">Kettlebell</div><div class="sub" id="c-vol"></div></div>${stepper("c-kg",C.kg,{unit:"kg",step:2,min:0,max:60})}</div>`)+
     `</div><div class="h2">${C.extra?"Dogrywka":"Twój EMOM"}</div><div class="card" id="c-sel"></div>
     <div class="h2">Biblioteka ćwiczeń – dotknij, aby dodać</div><div class="filters" id="c-filters"></div><div class="card" id="c-lib"></div>`;
   $("c-bar").innerHTML=C.extra?`<button class="btn" data-act="c-start" id="c-start">Start dogrywki</button><button class="btn secondary" data-act="c-cancel">Anuluj</button>`
     :`<button class="btn" data-act="c-start" id="c-start">Start</button><button class="btn secondary" data-act="c-save" id="c-save">Zapisz</button>`;
-  if($("c-name")) $("c-name").addEventListener("input",e=>{ C.name=e.target.value; });
+  if($("c-name")) $("c-name").addEventListener("input",e=>{ C.name=e.target.value; C.autoName=!C.name.trim(); updateNameHint(); });
   renderCreatorParts();
 }
+function updateNameHint(){ const h=$("c-name-hint"); if(!h) return; h.textContent=C.autoName&&C.name?"nazwa zaproponowana – możesz ją zmienić":""; }
+function syncAutoName(){ if(C.extra||!C.autoName) return; C.name=suggestName(C.items,C.rounds,C.editId); const inp=$("c-name"); if(inp&&document.activeElement!==inp) inp.value=C.name; updateNameHint(); }
 function renderCreatorParts(){
+  syncAutoName();
   const n=C.items.length, v=planVolume(C.items,C.rounds,C.kg);
   $("c-meta").innerHTML=n?`${exWord(n)} × ${C.rounds} = <b>${n*C.rounds} min</b>`:"dodaj ćwiczenia z biblioteki";
   if($("c-vol")) $("c-vol").textContent=n?`plan: ${nf(v.reps)} powt. · ok. ${nf(v.vol)} kg`:"do statystyk przerzuconych kg";
@@ -718,7 +734,7 @@ function renderCreatorParts(){
       <button class="add${inSet(ex.id)?" on":""}" data-act="c-toggle" data-id="${ex.id}" aria-label="${inSet(ex.id)?"Usuń z setu":"Dodaj do setu"}">${inSet(ex.id)?"✓":"＋"}</button></div></div>`).join("");
   $("c-start").disabled=!n; if($("c-save")) $("c-save").disabled=!n;
 }
-function creatorSet(){ return { id:C.editId||("c"+Date.now()), name:(C.name||"").trim()||"Własny trening", rounds:C.rounds, kg:C.kg, custom:true, src:null, focus:null,
+function creatorSet(){ return { id:C.editId||("c"+Date.now()), name:(C.name||"").trim()||suggestName(C.items,C.rounds,C.editId)||"Własny trening", rounds:C.rounds, kg:C.kg, custom:true, src:null, focus:null,
   items:C.items.map(it=>Object.assign({},it)) }; }
 function saveCreator(){
   const s=creatorSet(); const i=DB.custom.findIndex(x=>x.id===s.id);
@@ -995,8 +1011,11 @@ function renderSummary(){
     <div class="stat" style="margin-top:14px"><div><b>${nf(t.reps)}</b><span>powtórzeń</span></div><div><b>${nf(t.vol)}</b><span>kg przerzucone</span></div><div><b>${fmt(SUM.secs)}</b><span>czas</span></div></div>
     <div class="h2">Chcesz zrobić więcej?</div>
     <div class="row">${SUM.complete?`<button class="btn secondary small grow" data-act="sum-more-round">Jeszcze 1 runda</button>`:""}<button class="btn secondary small grow" data-act="sum-add-ex">${SUM.complete?"Dodaj ćwiczenia":"Dodaj ćwiczenia zamiast reszty"}</button></div>
+    ${plan.draft?(plan.draftSaved?`<div class="card" style="margin-top:14px"><div class="nm">✓ Zapisany w Moich setach</div><div class="ds">„${esc(plan.draftSaved)}”</div></div>`
+      :`<div class="card" style="margin-top:14px"><div class="nm">Ten trening nie jest jeszcze zapisany jako set</div><input class="big-input" id="sum-setname" style="margin-top:8px" maxlength="40" value="${esc(plan.draft.name)}" autocomplete="off"><button class="btn secondary small w100" style="margin-top:8px" data-act="sum-save-set">＋ Zapisz jako mój set</button></div>`):""}
     <div class="stack"><button class="btn" data-act="sum-save">Zapisz w dzienniku</button><button class="btn secondary" data-act="sum-save-garmin">Zapisz i wyślij do Garmin</button><button class="btn secondary" data-act="sum-skip">Nie zapisuj</button></div>`;
   const sc=$("sheet").scrollTop; openModal(html,true); $("sheet").scrollTop=sc;
+  const sn=$("sum-setname"); if(sn) sn.addEventListener("input",e=>{ plan.draft.name=e.target.value; });
 }
 function saveSummary(){
   plan.kg=SUM.kg;
@@ -1511,7 +1530,8 @@ const ACT={
   "c-move":d=>{ const i=+d.idx, j=i+(+d.d); if(j<0||j>=C.items.length) return; [C.items[i],C.items[j]]=[C.items[j],C.items[i]]; renderCreatorParts(); },
   "c-save":()=>{ if(!C.items.length) return; saveCreator(); goHome(); toast("Set zapisany"); },
   "c-cancel":()=>{ show("timer"); renderSummary(); },
-  "c-start":()=>{ if(!C.items.length) return; if(C.extra){ startExtra(); return; } const s=C.editId?saveCreator():creatorSet(); if(!C.editId){ s.id=null; } startTimer(buildPlan(s,{rounds:s.rounds,kg:s.kg,items:s.items})); },
+  "c-start":()=>{ if(!C.items.length) return; if(C.extra){ startExtra(); return; } const s=C.editId?saveCreator():creatorSet(); const draft=C.editId?null:JSON.parse(JSON.stringify(s)); if(!C.editId){ s.id=null; }
+      const pl=buildPlan(s,{rounds:s.rounds,kg:s.kg,items:s.items}); if(draft){ delete draft.id; pl.draft=draft; } startTimer(pl); },
   "log-sample":()=>{ addSampleLog(); LOG.open=DB.log[0].id; renderLog(); toast("Dodano przykładowy trening"); },
   "log-month":d=>{ LOG.month=new Date(LOG.month.getFullYear(),LOG.month.getMonth()+(+d.d),1); LOG.sel=null; renderLog(); },
   "log-day":d=>{ LOG.sel=LOG.sel===d.key?null:d.key; renderLog(); },
@@ -1584,6 +1604,9 @@ const ACT={
       if(plan.segs.length===1&&base.cut==null) base.rounds+=1; else plan.segs.push({items:base.items.map(it=>Object.assign({},it)),rounds:1,label:"Jeszcze runda"});
       continueTimer(SUM.mins); },
   "sum-add-ex":()=>{ keepRepsEdits(); closeModal(); goCreator(null,{extra:true}); },
+  "sum-save-set":()=>{ const d=plan.draft; if(!d||plan.draftSaved) return; const name=(d.name||"").trim()||suggestName(d.items,d.rounds)||"Własny trening";
+      const set=Object.assign(JSON.parse(JSON.stringify(d)),{id:"c"+Date.now(),name,custom:true,created:new Date().toISOString()});
+      DB.custom.unshift(set); plan.setId=set.id; plan.name=name; plan.draftSaved=name; if(DB.last&&DB.last.plan){ DB.last.plan.setId=set.id; DB.last.plan.name=name; delete DB.last.plan.draft; } save(); renderSummary(); toast(`Set zapisany: ${name}`); },
   "sum-save":()=>saveSummary(),
   "sum-save-garmin":()=>{ saveSummary(); openGarmin(DB.log[0].id); },
   "garmin":d=>openGarmin(+d.id),
