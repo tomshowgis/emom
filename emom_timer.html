@@ -90,6 +90,10 @@
   #cal-name{font-size:clamp(24px,7vw,40px)}
   .figrow .reps{font-size:clamp(20px,5.8vw,28px);line-height:1.15}
   .fig.lg{width:120px;height:90px}
+  .styles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .stylebtn{background:var(--bg);border-radius:14px;overflow:hidden;font-weight:700;font-size:15px;padding-bottom:9px;box-shadow:inset 0 0 0 2px var(--line)}
+  .stylebtn svg{display:block;width:100%;aspect-ratio:4/3;margin-bottom:6px}
+  .stylebtn.on{box-shadow:inset 0 0 0 3px var(--work);color:var(--work)}
   .btncol{display:grid;gap:6px;flex:0 0 auto}
   .next .nx .row{align-items:center}
   .stepper{display:flex;align-items:center;gap:2px;flex:0 0 auto}
@@ -194,7 +198,7 @@
 
 <!-- ===== EKRAN GŁÓWNY ===== -->
 <section class="screen on" id="s-home">
-  <div class="top"><h1>EMOM · skarbnica treningów</h1></div>
+  <div class="top"><h1>EMOM · skarbnica treningów</h1><button class="back" data-act="settings" aria-label="Ustawienia" style="font-size:22px">⚙︎</button></div>
   <div class="scroll" id="home"></div>
   <div class="bar two">
     <button class="btn" data-act="go-creator">＋ Własny trening</button>
@@ -285,7 +289,7 @@
 /* =====================================================================
    DANE: filmy źródłowe, biblioteka ćwiczeń, predefiniowane sety
    ===================================================================== */
-const APP_VER="2026-12-30 a";
+const APP_VER="2026-12-30 b";
 const VIDEOS = {
   "BWao1Cu1RSg":{t:"Biceps and Abs on Fire",ch:"Vadim Kettlebell"},
   "hKEb4fulI0I":{t:"30-Minute EMOM Kettlebell Workout",ch:"Vadim Kettlebell"},
@@ -489,7 +493,7 @@ const PRESETS = [
    STAN (localStorage)
    ===================================================================== */
 const KEY="emom_v2";
-const DEFAULT_DB=()=>({v:2,custom:[],prefs:{},log:[],last:null,kg:16,bells:[8,10,12,16,20],bellsV2:true,calRest:90,ui:{videos:false},pyr:{ex:"cal-pushup",from:2,to:20,step:2,mode:"solo",restMode:"mirror",spr:2}});
+const DEFAULT_DB=()=>({v:2,custom:[],prefs:{},log:[],last:null,kg:16,bells:[8,10,12,16,20],bellsV2:true,calRest:90,ui:{videos:false,fig:"mann",trail:true},pyr:{ex:"cal-pushup",from:2,to:20,step:2,mode:"solo",restMode:"mirror",spr:2}});
 let DB=(()=>{ try{ const d=JSON.parse(localStorage.getItem(KEY)); if(d&&d.v===2){ const m=Object.assign(DEFAULT_DB(),d);
   if(!d.bellsV2){ m.bells=[8,10,12,16,20]; m.bellsV2=true; } /* migracja: stare 3 kafle → pełny zestaw */
   return m; } }catch(e){} return DEFAULT_DB(); })();
@@ -779,19 +783,82 @@ const Fig=(()=>{
   return {get,draw,pose,has:id=>!!FIGS[id],W,H};
 })();
 
+/* ---- style ludzika: te same ruchy, inny rysunek. Wybór w Ustawieniach (DB.ui.fig), domyślnie manekin; DB.ui.trail = ślad kettla ---- */
+const FigStyle=(()=>{
+  const add=(a,b,k)=>a.map((v,i)=>v+b[i]*(k==null?1:k)), mix=(a,b,u)=>a.map((v,i)=>v+(b[i]-v)*u);
+  let gid=0;
+  function ctx(f,t){ const J=Fig.pose(f,t), cy=Math.cos(f.v),sy=Math.sin(f.v),ce=Math.cos(f.e),se=Math.sin(f.e);
+    const P=a=>{ const d=a[0]*sy+a[2]*cy; return [f.ox+f.s*(a[0]*cy-a[2]*sy), f.oy-f.s*(a[1]*ce-d*se), a[1]*se+d*ce]; };
+    return {J,P,s:f.s,far:cy>.45,hl:k=>f.hl.includes(k)}; }
+  // otoczka okręgów = zwężane kończyny i tułów
+  const hull=cs=>{ const p=[]; cs.forEach(([c,r])=>{ for(let i=0;i<30;i++){ const a=i*Math.PI/15; p.push([c[0]+r*Math.cos(a),c[1]+r*Math.sin(a)]); } });
+    p.sort((a,b)=>a[0]-b[0]||a[1]-b[1]); const cr=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]), half=q=>{ const h=[]; for(const x of q){ while(h.length>1&&cr(h[h.length-2],h[h.length-1],x)<=0) h.pop(); h.push(x); } h.pop(); return h; };
+    return "M"+half(p).concat(half(p.slice().reverse())).map(x=>x[0].toFixed(1)+" "+x[1].toFixed(1)).join("L")+"Z"; };
+  const floor=(f,c)=>f.x.nofloor?"":`<path d="M0 ${(f.oy-f.s*Math.sin(f.e)*42).toFixed(1)}H160" stroke="${c||"#343c50"}" stroke-width="1.6"/>`;
+  const bar=(f,c)=>f.x.bar?`<path d="M${80-f.s*62} ${f.oy-f.s*f.x.bar}H${80+f.s*62}" stroke="${c||"#59617a"}" stroke-width="${6*f.s}" stroke-linecap="round"/>`:"";
+  function bell(c,o){ const {J,P,s}=c; if(!J.bell) return null; const p=P(J.bell.p), e=P(add(J.bell.p,J.bell.d,23)); let ux=e[0]-p[0],uy=e[1]-p[1]; const l=Math.hypot(ux,uy)||1,k=Math.min(1,l/(6*s)); ux/=l;uy/=l; const at=(a,b)=>`${(p[0]-uy*a*s+ux*b).toFixed(1)} ${(p[1]+ux*a*s+uy*b).toFixed(1)}`, w=10*k+(1-k)*7;
+    return {z:e[2]+3,d:`M${at(w,l*.62)}L${at(8,0)}L${at(-8,0)}L${at(-w,l*.62)}`,e,r:13*s,hw:5*s,at,l}; }
+  /* bryła ciała: części {cs okręgi, z głębokość, kind, side} – wspólna dla atlety, manekina i sylwetki */
+  function body(c,m){ const {J,P,s}=c, out=[], q=(a,r)=>[P(a),r*s], put=(kind,side,cs,bias)=>out.push({kind,side,cs,z:cs.reduce((a,x)=>a+x[0][2],0)/cs.length+(bias||0)});
+    for(const d of ["R","L"]){ const h=J["h"+d],k=J["k"+d],f=J["f"+d],t=J["t"+d],sh=J["s"+d],e=J["e"+d],w=J["w"+d];
+      put("shin",d,[q(k,5.6*m),q(mix(k,f,.32),6.2*m),q(f,3.8*m)]); put("foot",d,[q(f,4.2),q(add(f,[0,-1.6,0]),4.2),q(t,3.4)],.2); put("thigh",d,[q(h,9*m),q(mix(h,k,.35),8.4*m),q(k,5.8*m)],.6);
+      put("uarm",d,[q(sh,6.6*m),q(mix(sh,e,.45),5.6*m),q(e,4.2*m)],1); put("farm",d,[q(e,4.3*m),q(mix(e,w,.3),4.7*m),q(w,3.1*m)],2); put("hand",d,[q(w,4.3),q(mix(w,e,-.12),3.8)],2.2); }
+    const ch=mix(J.mid,J.neck,.62), cR=mix(ch,J.sR,.62), cL=mix(ch,J.sL,.62), wR=mix(J.mid,mix(J.hR,J.sR,.5),.55), wL=mix(J.mid,mix(J.hL,J.sL,.5),.55);
+    put("chest","",[q(J.sR,6),q(J.sL,6),q(cR,9.5*m),q(cL,9.5*m),q(wR,7.4*m),q(wL,7.4*m)],-1); const tz=out[out.length-1].z;
+    put("belly","",[q(wR,7.4*m),q(wL,7.4*m),q(J.hR,8*m),q(J.hL,8*m)]); out[out.length-1].z=tz-.05;
+    put("pelvis","",[q(J.hR,8.8*m),q(J.hL,8.8*m),q(mix(J.hip,J.mid,.3),8*m)]); out[out.length-1].z=tz+.05;
+    put("neck","",[q(J.neck,4.6),q(mix(J.neck,J.head,.6),4.4)],-.5); return out; }
+  const muscles=(c,b)=>{ const {J,P,s,hl}=c,q=(a,r)=>[P(a),r*s],by=(k,d)=>b.find(x=>x.kind===k&&x.side===(d||"")).z,o=[]; const put=(cs,z,d)=>o.push({kind:"hl",side:d||"",cs,z});
+    for(const d of ["R","L"]){ if(hl("leg")) put([q(mix(J["h"+d],J["k"+d],.2),5.6),q(mix(J["h"+d],J["k"+d],.78),4)],by("thigh",d)+.04,d); if(hl("arm")) put([q(mix(J["s"+d],J["e"+d],.32),4),q(mix(J["s"+d],J["e"+d],.8),3)],by("uarm",d)+.04,d); if(hl("sh")) put([q(J["s"+d],6.8),q(mix(J["s"+d],J["e"+d],.2),5.6)],by("uarm",d)+.05,d); }
+    const ch=by("chest"),up=mix(J.mid,J.neck,.62); if(hl("back")) put([q(mix(up,J.sR,.55),7.5),q(mix(up,J.sL,.55),7.5),q(mix(J.mid,J.hip,.1),5.5)],ch+.1); else { if(hl("chest")) put([q(mix(up,J.sR,.55),7),q(mix(up,J.sL,.55),7)],ch+.1); if(hl("abs")) put([q(mix(J.mid,J.neck,.18),5.8),q(mix(J.hip,J.mid,.3),5.4)],ch+.1); }
+    if(hl("hip")) put([q(J.hip,8.6)],Math.max(by("pelvis"),c.far?by("thigh","R"):-99)+.06); return o; };
+  const head=(c)=>({p:c.P(c.J.head),n:c.P(c.J.neck),r:12*c.s});
+  const V={};
+  V.flat={n:"Prosty",draw:(f,t)=>Fig.draw(f,t)};
+  V.athlete={n:"Atleta",draw(f,t){ const c=ctx(f,t),b=body(c,1.08),k=bell(c),C={shin:["#dca882","#a97c5d"],foot:["#f4f1ea","#b5b2ab"],thigh:["#3f5f9e","#2c4473"],uarm:["#dca882","#a97c5d"],farm:["#dca882","#a97c5d"],hand:["#dca882","#a97c5d"],chest:["#59627c"],belly:["#59627c"],pelvis:["#3f5f9e"],neck:["#c7946f"]};
+      const it=b.concat(muscles(c,b)).map(x=>{ const far=c.far&&x.side==="L"; return {z:x.z,h:`<path d="${hull(x.cs)}" fill="${x.kind==="hl"?(far?"#b45a1a":"#ff7a18"):(C[x.kind][far?1:0]||C[x.kind][0])}"/>`}; });
+      const h=head(c); let ux=h.p[0]-h.n[0],uy=h.p[1]-h.n[1]; const l=Math.hypot(ux,uy)||1; ux/=l;uy/=l; const an=Math.atan2(uy,ux)*180/Math.PI+90;
+      it.push({z:h.p[2],h:`<g transform="translate(${h.p[0].toFixed(1)} ${h.p[1].toFixed(1)}) rotate(${an.toFixed(0)})"><ellipse rx="${h.r*.9}" ry="${h.r*1.06}" fill="#dca882"/><path d="M${-h.r*.93} ${-h.r*.12}A${h.r*.93} ${h.r*1.1} 0 0 1 ${h.r*.93} ${-h.r*.12}Z" fill="#2b2f3d"/></g>`});
+      if(k) it.push({z:k.z,h:`<path d="${k.d}" fill="none" stroke="#4d8fd0" stroke-width="${k.hw}" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${k.e[0]}" cy="${k.e[1]}" r="${k.r}" fill="#6db3f2"/><circle cx="${k.e[0]-k.r*.3}" cy="${k.e[1]-k.r*.32}" r="${k.r*.28}" fill="#a9d4fa"/>`});
+      return floor(f)+bar(f)+it.sort((a,b)=>a.z-b.z).map(x=>x.h).join(""); }};
+  V.mann={n:"Manekin 3D",draw(f,t){ const c=ctx(f,t),b=body(c,1.12),k=bell(c),id="g"+(gid++); let defs="",n=0;
+      const shade=(cs,a)=>{ const p=cs[0][0],q=cs[cs.length-1][0]; let dx=q[0]-p[0],dy=q[1]-p[1]; const l=Math.hypot(dx,dy); if(l<.8){dx=0;dy=1;}else{dx/=l;dy/=l;} let nx=-dy,ny=dx; if(nx*-.6+ny*-.8<0){nx=-nx;ny=-ny;} const r=Math.max(...cs.map(x=>x[1]))*1.05, m=[(p[0]+q[0])/2,(p[1]+q[1])/2], g=id+"_"+(n++);
+        defs+=`<linearGradient id="${g}" gradientUnits="userSpaceOnUse" x1="${(m[0]+nx*r).toFixed(1)}" y1="${(m[1]+ny*r).toFixed(1)}" x2="${(m[0]-nx*r).toFixed(1)}" y2="${(m[1]-ny*r).toFixed(1)}"><stop stop-color="${a[0]}"/><stop offset=".45" stop-color="${a[1]}"/><stop offset="1" stop-color="${a[2]}"/></linearGradient>`; return `url(#${g})`; };
+      const ball=(x,y,r,a)=>{ const g=id+"_"+(n++); defs+=`<radialGradient id="${g}" cx=".36" cy=".3" r=".75"><stop stop-color="${a[0]}"/><stop offset=".5" stop-color="${a[1]}"/><stop offset="1" stop-color="${a[2]}"/></radialGradient>`; return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(1)}" fill="url(#${g})"/>`; };
+      const N=["#eceef4","#a9aebd","#596072"],F=["#a4a9b8","#70768a","#3c4254"],O=["#ffb27a","#ff7a18","#a9480a"],OF=["#c9763a","#a9531a","#6d330e"];
+      const tint=(x)=>{ const far=c.far&&x.side==="L",h=c.hl,on=(x.kind==="thigh"&&h("leg"))||(x.kind==="uarm"&&(h("arm")||h("sh")))||(x.kind==="chest"&&(h("chest")||h("back")))||(x.kind==="belly"&&(h("abs")||h("back")))||(x.kind==="pelvis"&&h("hip")); return on?(far?OF:O):(far?F:N); };
+      const it=b.map(x=>({z:x.z,h:`<path d="${hull(x.cs)}" fill="${shade(x.kind==="chest"?[x.cs[0],[mix(x.cs[4][0],x.cs[5][0],.5),x.cs[2][1]*1.5]]:x.cs,tint(x))}" stroke="#11141b" stroke-opacity=".35" stroke-width=".5"/>`}));
+      const h=head(c); it.push({z:h.p[2],h:ball(h.p[0],h.p[1],h.r,N)}); if(k) it.push({z:k.z,h:`<path d="${k.d}" fill="none" stroke="#4d8fd0" stroke-width="${k.hw}" stroke-linejoin="round" stroke-linecap="round"/>`+ball(k.e[0],k.e[1],k.r,["#c4e2ff","#5ea4e4","#1f4f80"])});
+      const body2=it.sort((a,b)=>a.z-b.z).map(x=>x.h).join("");
+      return `<defs>${defs}</defs>`+(f.x.nofloor?"":`<ellipse cx="80" cy="${(f.oy+1.5).toFixed(1)}" rx="52" ry="3.6" fill="#000" opacity=".45"/>`)+bar(f)+body2; }};
+  V.sil={n:"Sylwetka",draw(f,t){ const c=ctx(f,t),b=body(c,1.12),k=bell(c);
+      const it=b.concat(muscles(c,b)).map(x=>{ const far=c.far&&x.side==="L",hl=x.kind==="hl"; return {z:x.z,h:`<path d="${hull(x.cs)}" fill="${hl?(far?"#b45a1a":"#ff7a18"):(far?"#3a4258":"#5a6480")}"${/uarm|farm|thigh/.test(x.kind)&&!far?' stroke="#11141b" stroke-width=".9"':""}/>`}; });
+      const h=head(c); it.push({z:h.p[2],h:`<circle cx="${h.p[0]}" cy="${h.p[1]}" r="${h.r}" fill="#5a6480"/>`}); if(k) it.push({z:k.z,h:`<path d="${k.d}" fill="none" stroke="#f4f1ea" stroke-width="${k.hw}" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${k.e[0]}" cy="${k.e[1]}" r="${k.r}" fill="#f4f1ea"/>`});
+      return floor(f)+bar(f)+it.sort((a,b)=>a.z-b.z).map(x=>x.h).join(""); }};
+  V.neon={n:"Neon",draw(f,t){ const c=ctx(f,t),{J,P,s,hl}=c,k=bell(c); let o=""; const L=(pts,col,w)=>{ const d="M"+pts.map(a=>{const p=P(a);return p[0].toFixed(1)+" "+p[1].toFixed(1);}).join("L"); return `<path d="${d}" fill="none" stroke="${col}" stroke-opacity=".22" stroke-width="${(w+7)*s}" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="${col}" stroke-width="${w*s}" stroke-linecap="round" stroke-linejoin="round"/>`; };
+      const A="#5ee0d0",Df="#2c7d78",O="#ff8a30"; for(const d of ["L","R"]){ const col=c.far&&d==="L"?Df:A; o+=L([J["k"+d],J["f"+d],J["t"+d]],col,3.6)+L([J["h"+d],J["k"+d]],hl("leg")?O:col,3.6); if(d==="L") o+=L([J.sL,J.eL],hl("arm")?O:col,3.6)+L([J.eL,J.wL],col,3.6); if(d==="L") o+=L([J.hR,J.hL],hl("hip")?O:A,3.6)+L([J.hip,J.mid],hl("abs")||hl("back")?O:A,3.6)+L([J.mid,J.neck],hl("chest")||hl("back")?O:A,3.6)+L([J.sR,J.neck,J.sL],hl("sh")?O:A,3.6); else o+=L([J.sR,J.eR],hl("arm")?O:col,3.6)+L([J.eR,J.wR],col,3.6); }
+      for(const j of ["kR","kL","eR","eL","hR","hL","sR","sL"]){ const p=P(J[j]); o+=`<circle cx="${p[0]}" cy="${p[1]}" r="${4*s}" fill="#11141b" stroke="#dffaf6" stroke-width="${1.8*s}"/>`; }
+      const h=head(c); o+=`<circle cx="${h.p[0]}" cy="${h.p[1]}" r="${h.r}" fill="#11141b" stroke="${A}" stroke-width="${3.6*s}"/>`; if(k) o+=`<path d="${k.d}" fill="none" stroke="#7fb8ff" stroke-width="${3.4*s}" stroke-linejoin="round"/><circle cx="${k.e[0]}" cy="${k.e[1]}" r="${k.r}" fill="#7fb8ff" fill-opacity=".25" stroke="#7fb8ff" stroke-width="${3.4*s}"/>`; return floor(f,"#22403f")+bar(f,"#2c7d78")+o; }};
+  /* ślad kettla: ostatnie 0,6 s toru */
+  const trail=(f,t)=>{ const p=[]; for(let i=18;i>=0;i--){ const c=ctx(f,t-i*.032),k=bell(c); if(!k||Array.isArray(f.x.b)) return ""; p.push([k.e,k.r]); }
+    let o=""; for(let j=0;j<4;j++){ const q=p.slice(j*4); o+=`<path d="M${q.map(x=>x[0][0].toFixed(1)+" "+x[0][1].toFixed(1)).join("L")}" fill="none" stroke="#6db3f2" stroke-opacity=".13" stroke-width="${(q[0][1]*(.7+j*.35)).toFixed(1)}" stroke-linecap="round" stroke-linejoin="round"/>`; } return o; };
+  const key=()=>{ const k=(DB.ui||{}).fig; return V[k]?k:"mann"; }, trailOn=()=>(DB.ui||{}).trail!==false;
+  return {list:["mann","flat","athlete","sil","neon"].map(k=>[k,V[k].n]),key,trailOn,draw:(f,t,k)=>(trailOn()?trail(f,t):"")+V[V[k]?k:key()].draw(f,t)};
+})();
+
 /* ---- wyświetlanie ludzików: jeden wspólny zegar ~30 kl./s, rysuje tylko to, co widać na ekranie ---- */
-const figSvg=(id,big)=>`<svg class="figsvg" viewBox="0 0 ${Fig.W} ${Fig.H}" data-fig="${id}"${big?' data-big="1"':""} aria-hidden="true"></svg>`;
+const figSvg=(id,big,style)=>`<svg class="figsvg" viewBox="0 0 ${Fig.W} ${Fig.H}" data-fig="${id}"${big?' data-big="1"':""}${style?` data-style="${style}"`:""} aria-hidden="true"></svg>`;
 function figHtml(id,no){ if(!Fig.has(id)) return ""; const n=(EXMAP[id]||CAL_EX[id]||{}).name||""; return `<button class="fig" data-act="anim" data-id="${id}" aria-label="Pokaz ruchu: ${esc(n)}">${figSvg(id)}${no?`<span class="no">${no}</span>`:""}</button>`; }
 function setFig(elId,id){ const el=$(elId); if(!id||!Fig.has(id)){ el.hidden=true; return; } el.hidden=false; if(el.dataset.id===id) return; el.dataset.id=id; el.innerHTML=figSvg(id); }
 (()=>{
-  const live=document.getElementsByClassName("figsvg"), still=matchMedia("(prefers-reduced-motion:reduce)"), seen=new Set(); let last=0;
+  const live=document.getElementsByClassName("figsvg"), still=matchMedia("(prefers-reduced-motion:reduce)"), seen=new Set(); let last=0, gap=30; // gap rośnie, gdy telefon nie nadąża z rysowaniem
   const io=new IntersectionObserver(es=>es.forEach(e=>{ if(e.isIntersecting) seen.add(e.target); else seen.delete(e.target); }),{rootMargin:"60px"});
-  const paint=(el,t)=>{ const f=Fig.get(el.dataset.fig); if(f) el.innerHTML=Fig.draw(f,t); };
-  const loop=now=>{ if(now-last>=30){ last=now;
+  const paint=(el,t)=>{ const f=Fig.get(el.dataset.fig); if(f) el.innerHTML=FigStyle.draw(f,t,el.dataset.style); };
+  const loop=now=>{ if(now-last>=gap){ last=now; const c0=performance.now();
       for(let i=0;i<live.length;i++) if(!live[i]._io){ live[i]._io=1; io.observe(live[i]); }
       seen.forEach(el=>{ if(!el.isConnected){ io.unobserve(el); seen.delete(el); return; }
-        if(still.matches&&!el.dataset.big){ if(!el._still){ el._still=1; const f=Fig.get(el.dataset.fig); paint(el,f.ks[1%f.ks.length].at); } return; }
-        if(el._t0==null) el._t0=now; paint(el,(now-el._t0)/1000); }); }
+        if(still.matches&&!el.dataset.big){ const sk=FigStyle.key()+FigStyle.trailOn(); if(el._still!==sk){ el._still=sk; const f=Fig.get(el.dataset.fig); paint(el,f.ks[1%f.ks.length].at); } return; }
+        if(el._t0==null) el._t0=now; paint(el,(now-el._t0)/1000); }); gap=Math.min(100,Math.max(30,gap*.8+(performance.now()-c0)*3*.2)); }
     if(seen.size) requestAnimationFrame(loop); else setTimeout(()=>requestAnimationFrame(loop),120); };
   requestAnimationFrame(loop);
 })();
@@ -802,6 +869,18 @@ function openAnim(id){ const ex=EXMAP[id]||CAL_EX[id]; if(!ex||!Fig.has(id)) ret
     ${ex.tags&&ex.tags.length?`<div class="chips">${ex.tags.map(t=>`<span class="chip">${t}</span>`).join("")}</div>`:""}
     <div class="stack">${ex.src?`<button class="btn secondary" data-act="video" data-vid="${ex.src}" data-ex="${esc(ex.name)}">▶ Film z ćwiczeniem</button>`:""}<button class="btn secondary" data-act="modal-close">Zamknij</button></div>`);
 }
+/* ---- ustawienia ---- */
+function openSettings(){
+  const k=FigStyle.key(), tr=FigStyle.trailOn();
+  openModal(`<div class="row"><h2 class="grow">Ustawienia</h2><button class="play" data-act="modal-close" aria-label="Zamknij">✕</button></div>
+    <div class="h2">Wygląd ludzika</div><div class="styles">${FigStyle.list.map(([id,n])=>`<button class="stylebtn${id===k?" on":""}" data-act="set-fig" data-id="${id}" aria-pressed="${id===k}">${figSvg("russian-swing",0,id)}<span>${esc(n)}</span></button>`).join("")}</div>
+    <div class="row" style="margin-top:16px"><div class="grow"><div class="nm">Ślad kettla</div><div class="ds">Smuga pokazująca tor ruchu ciężaru.</div></div><button class="btn small${tr?"":" secondary"}" id="set-trail" data-act="set-trail" aria-pressed="${tr}">${tr?"Włączony":"Wyłączony"}</button></div>
+    <div class="row" style="margin-top:14px"><div class="grow"><div class="nm">Kafle z ciężarem</div><div class="ds">Na timerze: ${(DB.bells||[]).join(" · ")} kg</div></div><button class="btn small secondary" data-act="bells">Zmień</button></div>
+    <div class="stack"><button class="btn" data-act="modal-close">Gotowe</button></div>`);
+}
+/* bez przebudowy okna: animacje w kaflach lecą dalej, a przewinięcie zostaje */
+function setFigStyle(id){ DB.ui=DB.ui||{}; DB.ui.fig=id; save(); document.querySelectorAll(".stylebtn").forEach(b=>{ const on=b.dataset.id===id; b.classList.toggle("on",on); b.setAttribute("aria-pressed",on); }); }
+function toggleTrail(){ const on=!FigStyle.trailOn(), b=$("set-trail"); DB.ui=DB.ui||{}; DB.ui.trail=on; save(); if(b){ b.textContent=on?"Włączony":"Wyłączony"; b.classList.toggle("secondary",!on); b.setAttribute("aria-pressed",on); } }
 
 /* ---- popup YouTube ----
    Od 2025 YouTube wymaga nagłówka Referer, inaczej player zgłasza „Błąd konfiguracji odtwarzacza” (153).
@@ -1754,6 +1833,9 @@ const ACT={
   "go-log":()=>goLog(),
   "video":d=>openVideo(d.vid,null,d.ex),
   "anim":d=>openAnim(d.id),
+  "settings":()=>openSettings(),
+  "set-fig":d=>setFigStyle(d.id),
+  "set-trail":()=>toggleTrail(),
   "modal-close":()=>{ videoOpen=null; closeModal(); },
   "open-set":d=>goDetail(d.id),
   "last-open":()=>{ const p=DB.last.plan; if(p.setId&&getSet(p.setId)) goDetail(p.setId); else startTimer(p); },
